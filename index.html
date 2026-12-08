@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Control de mensajería</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--tx:#1d2420;--mu:#68736c;--ac:#1f7a4d;--bd:#dde3df;--bad:#b3392b}
+@media(prefers-color-scheme:dark){:root{--bg:#141a17;--card:#1d2621;--tx:#e8eee9;--mu:#93a39a;--ac:#4cc58a;--bd:#2c3932;--bad:#ef7d6e;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:14px}h1{font-size:20px;margin:4px 0 12px}h2{font-size:15px;margin:0 0 8px;color:var(--mu);font-weight:600}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+input,select,button{font:inherit;padding:9px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);width:100%}
+button{background:var(--ac);color:#fff;border:0;font-weight:600;cursor:pointer}
+button.s{background:none;color:var(--mu);border:1px solid var(--bd);width:auto;padding:6px 10px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{background:var(--card);color:var(--tx);border:1px solid var(--bd)}.tabs button.on{background:var(--ac);color:#fff}
+.r{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--bd)}.r b{font-variant-numeric:tabular-nums}
+.big{font-size:22px;font-weight:700}.neg{color:var(--bad)}.pos{color:var(--ac)}.mu{color:var(--mu);font-size:13px}
+.nav{display:flex;gap:8px;align-items:center;margin-bottom:10px}.nav span{flex:1;text-align:center;font-weight:600}
+.li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd);font-size:14px}.li div{flex:1;min-width:0}
+</style></head><body><main>
+<h1>🚲 Control de mensajería</h1>
+
+<section id="lg" hidden><div class="card"><h2>Entrar</h2>
+<input type="email" id="em" placeholder="Correo" autocomplete="username"><div style="height:8px"></div>
+<input type="password" id="pw" placeholder="Contraseña (mín. 6 caracteres)" autocomplete="current-password"><div style="height:8px"></div>
+<div class="g"><button id="in">Entrar</button><button id="up" class="s" style="width:100%">Crear cuenta</button></div>
+<div id="le" class="mu neg"></div></div></section>
+
+<section id="ap" hidden>
+<div class="tabs"><button id="t1" class="on">Registrar</button><button id="t2">Resumen</button><button id="out" class="s">Salir</button></div>
+<div id="v1">
+<div class="card"><h2>Nuevo movimiento</h2><div class="g">
+<input type="date" id="d">
+<select id="ty"><option value="viaje">Viaje (ingreso)</option><option value="neg">Gasto del negocio</option><option value="casa">Gasto de la casa</option><option value="fijo">Entrada fija</option><option value="ain">Ahorro: depositar</option><option value="aout">Ahorro: retirar</option></select>
+<input type="number" id="am" inputmode="decimal" placeholder="Monto" min="0" step="0.01">
+<select id="cu"><option>CUP</option><option>USD</option></select>
+<select id="me"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option></select>
+<input id="no" placeholder="Nota (arreglo de bici, comida…)"></div>
+<div style="height:8px"></div><button id="sv">Guardar</button><div id="msg" class="mu"></div></div>
+<div class="card"><h2>Últimos movimientos</h2><div id="ls"></div></div></div>
+<div id="v2" hidden>
+<div class="g" style="margin-bottom:10px"><select id="pm"><option value="s">Semanal</option><option value="m">Mensual</option><option value="a">Anual</option></select>
+<input type="number" id="tc" inputmode="decimal" placeholder="Tasa CUP por 1 USD (opcional)"></div>
+<div class="nav"><button class="s" id="pv">‹</button><span id="pl"></span><button class="s" id="nx">›</button></div>
+<div id="vd" class="card"></div><div id="sm"></div>
+<div class="card"><h2>Ahorros en USD (acumulado)</h2><div class="big" id="sa"></div></div></div>
+<p class="mu" id="st"></p></section>
+</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyBUluSYEM9gbcUbHb0mDdQJVWdqBiJQgDw",authDomain:"control-de--mensajerias.firebaseapp.com",projectId:"control-de--mensajerias",storageBucket:"control-de--mensajerias.firebasestorage.app",messagingSenderId:"379639510765",appId:"1:379639510765:web:34f6149d49e4c71326bee4"});
+const auth=getAuth(app);
+const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const $=s=>document.querySelector(s);
+const TN={viaje:"Viaje",neg:"Gasto negocio",casa:"Gasto casa",fijo:"Entrada fija",ain:"Ahorro depósito",aout:"Ahorro retiro"};
+let rows=[],col=null,unsub=null,pm="s",off=0;
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const fm=n=>n.toLocaleString("es",{minimumFractionDigits:2,maximumFractionDigits:2});
+$("#d").value=iso(new Date());
+try{$("#tc").value=localStorage.getItem("tc")||""}catch(e){}
+
+onAuthStateChanged(auth,u=>{
+  $("#lg").hidden=!!u;$("#ap").hidden=!u;
+  if(unsub){unsub();unsub=null}
+  if(!u){rows=[];col=null;return}
+  col=collection(db,"users",u.uid,"tx");
+  unsub=onSnapshot(col,s=>{rows=s.docs.map(d=>({id:d.id,...d.data()}));$("#st").textContent="Sesión: "+u.email+(s.metadata.fromCache?" · sin conexión (se guardará al volver)":" · sincronizado");render()},e=>{$("#st").textContent="Error: "+e.code});
+});
+const go=async f=>{$("#le").textContent="";try{await f(auth,$("#em").value.trim(),$("#pw").value)}catch(e){$("#le").textContent="Error: "+e.code}};
+$("#in").onclick=()=>go(signInWithEmailAndPassword);
+$("#up").onclick=()=>go(createUserWithEmailAndPassword);
+$("#out").onclick=()=>signOut(auth);
+
+$("#sv").onclick=()=>{
+  const am=parseFloat($("#am").value);
+  if(!(am>0)){$("#msg").textContent="Escribe un monto mayor que cero.";return}
+  const ty=$("#ty").value;
+  const o={date:$("#d").value||iso(new Date()),type:ty,amt:am,cur:ty[0]=="a"?"USD":$("#cu").value,me:$("#me").value,note:$("#no").value.slice(0,80),ts:Date.now()};
+  setDoc(doc(col,"t"+Date.now()+Math.floor(Math.random()*1000)),o).catch(e=>{$("#msg").textContent="No se pudo guardar: "+e.code});
+  $("#am").value="";$("#no").value="";$("#msg").textContent="Guardado ✓";
+};
+function del(r,b){
+  if(b.dataset.c!="1"){b.dataset.c="1";b.textContent="¿Seguro?";return}
+  deleteDoc(doc(col,r.id)).catch(()=>{});
+}
+function range(){
+  const t=new Date();let a,b,l;
+  if(pm=="s"){const d=new Date(t.getFullYear(),t.getMonth(),t.getDate()+off*7);const k=(d.getDay()+6)%7;a=new Date(d.getFullYear(),d.getMonth(),d.getDate()-k);b=new Date(a.getFullYear(),a.getMonth(),a.getDate()+6);l="Semana "+iso(a)+" a "+iso(b)}
+  else if(pm=="m"){a=new Date(t.getFullYear(),t.getMonth()+off,1);b=new Date(a.getFullYear(),a.getMonth()+1,0);l=a.toLocaleDateString("es",{month:"long",year:"numeric"})}
+  else{a=new Date(t.getFullYear()+off,0,1);b=new Date(a.getFullYear(),11,31);l="Año "+a.getFullYear()}
+  return[iso(a),iso(b),l];
+}
+function calc(l,c){
+  const s=t=>l.filter(r=>r.cur==c&&r.type==t).reduce((a,r)=>a+r.amt,0);
+  const g=s("viaje"),gn=s("neg"),n=g-gn,f=s("fijo"),h=s("casa");
+  return{g,gn,n,f,h,libre:n+f-h,ef:l.filter(r=>r.cur==c&&r.type=="viaje"&&r.me=="efectivo").reduce((a,r)=>a+r.amt,0)};
+}
+function render(){
+  const[a,b,lab]=range();$("#pl").textContent=lab;
+  const l=rows.filter(r=>r.date>=a&&r.date<=b);
+  const trips=l.filter(r=>r.type=="viaje").length;
+  const C=calc(l,"CUP"),U=calc(l,"USD");
+  const cl=n=>n<0?"neg":"pos";
+  const card=(t,x,c)=>`<div class="card"><h2>${t}</h2>
+<div class="r"><span>Ganancia bruta</span><b>${fm(x.g)} ${c}</b></div>
+<div class="r"><span>Gastos del negocio</span><b>−${fm(x.gn)} ${c}</b></div>
+<div class="r"><span>Ganancia neta</span><b class="${cl(x.n)}">${fm(x.n)} ${c}</b></div>
+<div class="r"><span>Entrada fija</span><b>+${fm(x.f)} ${c}</b></div>
+<div class="r"><span>Gastos de la casa</span><b>−${fm(x.h)} ${c}</b></div>
+<div class="r"><span>Libre tras gastos de la casa</span><b class="${cl(x.libre)}">${fm(x.libre)} ${c}</b></div>
+<div class="mu">Margen del negocio: ${x.g?Math.round(x.n/x.g*100)+"%":"—"} · Cobrado en efectivo: ${fm(x.ef)}</div></div>`;
+  $("#sm").innerHTML=card("Pesos cubanos (CUP)",C,"CUP")+card("Dólares (USD)",U,"USD");
+  const tc=parseFloat($("#tc").value);
+  try{localStorage.setItem("tc",$("#tc").value)}catch(e){}
+  let v=`<h2>¿Se paga solo el negocio?</h2>`;
+  if(!(C.g+C.gn+U.g+U.gn))v+=`<div class="mu">Aún no hay viajes ni gastos del negocio en este período.</div>`;
+  else if(tc>0){const n=C.n+U.n*tc,lb=C.libre+U.libre*tc;
+    v+=`<div class="big ${cl(n)}">${n>=0?"Sí: utilidad de "+fm(n)+" CUP":"No: pérdida de "+fm(-n)+" CUP"}</div><div class="mu">${trips} viajes · tasa ${fm(tc)}. Libre total: ${fm(lb)} CUP (${fm(lb/tc)} USD).</div>`}
+  else v+=`<div class="big ${cl(Math.min(C.n,U.n))}">${C.n>=0&&U.n>=0?"Sí, en ambas monedas":"Depende de la moneda"}</div><div class="mu">${trips} viajes. Escribe la tasa arriba para ver un total único.</div>`;
+  $("#vd").innerHTML=v;
+  $("#sa").textContent=fm(rows.reduce((s,r)=>s+(r.type=="ain"?r.amt:r.type=="aout"?-r.amt:0),0))+" USD";
+  const ls=$("#ls");ls.textContent="";
+  rows.slice().sort((x,y)=>(y.date+y.ts)>(x.date+x.ts)?1:-1).slice(0,15).forEach(r=>{
+    const e=document.createElement("div");e.className="li";
+    const d=document.createElement("div");d.textContent=r.date+" · "+TN[r.type]+(r.note?" · "+r.note:"");
+    const m=document.createElement("b");m.textContent=fm(r.amt)+" "+r.cur;
+    const x=document.createElement("button");x.className="s";x.textContent="✕";x.onclick=()=>del(r,x);
+    e.append(d,m,x);ls.append(e)});
+  if(!rows.length)ls.innerHTML='<div class="mu">Todavía no has registrado nada.</div>';
+}
+$("#t1").onclick=()=>{$("#v1").hidden=false;$("#v2").hidden=true;$("#t1").className="on";$("#t2").className=""};
+$("#t2").onclick=()=>{$("#v1").hidden=true;$("#v2").hidden=false;$("#t2").className="on";$("#t1").className="";render()};
+$("#pm").onchange=e=>{pm=e.target.value;off=0;render()};
+$("#pv").onclick=()=>{off--;render()};$("#nx").onclick=()=>{off++;render()};
+$("#tc").oninput=render;
+</script></body></html>
