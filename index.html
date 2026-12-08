@@ -2,6 +2,7 @@
 <html lang="es"><head><meta charset="utf-8">
 <title>Control de mensajería</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mensajería"><meta name="theme-color" content="#1f7a4d">
 <style>
 :root{--bg:#f6f7f5;--card:#fff;--tx:#1d2420;--mu:#68736c;--ac:#1f7a4d;--bd:#dde3df;--bad:#b3392b}
 @media(prefers-color-scheme:dark){:root{--bg:#141a17;--card:#1d2621;--tx:#e8eee9;--mu:#93a39a;--ac:#4cc58a;--bd:#2c3932;--bad:#ef7d6e;color-scheme:dark}}
@@ -58,6 +59,7 @@ const TN={viaje:"Viaje",neg:"Gasto negocio",casa:"Gasto casa",fijo:"Entrada fija
 let rows=[],col=null,unsub=null,pm="s",off=0;
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const fm=n=>n.toLocaleString("es",{minimumFractionDigits:2,maximumFractionDigits:2});
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 $("#d").value=iso(new Date());
 try{$("#tc").value=localStorage.getItem("tc")||""}catch(e){}
 
