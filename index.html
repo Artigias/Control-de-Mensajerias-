@@ -59,9 +59,7 @@ button.s{background:none;color:var(--mu);border:1px solid var(--bd);width:auto;p
 <p class="mu" id="st"></p></section>
 </main>
 <script type="module">
-import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{initializeApp,getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot}from"./firebase-bundle.js";
 const app=initializeApp({apiKey:"AIzaSyBUluSYEM9gbcUbHb0mDdQJVWdqBiJQgDw",authDomain:"control-de--mensajerias.firebaseapp.com",projectId:"control-de--mensajerias",storageBucket:"control-de--mensajerias.firebasestorage.app",messagingSenderId:"379639510765",appId:"1:379639510765:web:34f6149d49e4c71326bee4"});
 const auth=getAuth(app);
 const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
