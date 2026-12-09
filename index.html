@@ -34,7 +34,7 @@ button.s{background:none;color:var(--mu);border:1px solid var(--bd);width:auto;p
 
 <div id="v1"><div class="card"><h2 id="ft">Nuevo movimiento</h2><div class="g">
 <input type="date" id="d">
-<select id="ty"><option value="viaje">Viaje (ingreso)</option><option value="neg">Gasto del negocio</option><option value="casa">Gasto de la casa</option><option value="fijo">Entrada fija</option><option value="ain">Ahorro: depositar</option><option value="aout">Ahorro: retirar</option></select>
+<select id="ty"><option value="viaje">Viaje (ingreso)</option><option value="neg">Gasto del negocio</option><option value="ain">Ahorro: depositar</option><option value="aout">Ahorro: retirar</option></select>
 <select id="cat"></select>
 <input type="number" id="am" inputmode="decimal" placeholder="Monto" min="0" step="0.01">
 <select id="cu"><option>CUP</option><option>USD</option></select>
@@ -45,7 +45,7 @@ button.s{background:none;color:var(--mu);border:1px solid var(--bd);width:auto;p
 <div class="card"><h2>Últimos movimientos</h2><div id="ls"></div></div></div>
 
 <div id="v3" hidden><div class="card"><h2>Historial</h2><div class="g">
-<input type="month" id="fm"><select id="ft2"><option value="">Todos los tipos</option><option value="viaje">Viajes</option><option value="neg">Gastos negocio</option><option value="casa">Gastos casa</option><option value="fijo">Entrada fija</option><option value="ain">Ahorro depósito</option><option value="aout">Ahorro retiro</option></select>
+<input type="month" id="fm"><select id="ft2"><option value="">Todos los tipos</option><option value="viaje">Viajes</option><option value="neg">Gastos negocio</option><option value="ain">Ahorro depósito</option><option value="aout">Ahorro retiro</option></select>
 <select id="fc"><option value="">CUP y USD</option><option>CUP</option><option>USD</option></select><input id="fq" placeholder="Buscar en nota o categoría"></div>
 <div style="height:8px"></div><div id="hl"></div><div style="height:8px"></div><button id="ex" class="s" style="width:100%">Descargar todo (CSV para Excel)</button></div></div>
 
@@ -54,7 +54,7 @@ button.s{background:none;color:var(--mu);border:1px solid var(--bd);width:auto;p
 <input type="number" id="tc" inputmode="decimal" placeholder="Tasa por defecto (CUP por USD)"></div>
 <div class="nav"><button class="s" id="pv">‹</button><span id="pl"></span><button class="s" id="nx">›</button></div>
 <div id="vd" class="card"></div><div id="cc" class="card"></div><div id="sm"></div>
-<div class="card"><h2>Reserva por desgaste de la bici (% de la ganancia bruta)</h2><input type="number" id="wr" inputmode="decimal" placeholder="Ej: 10" min="0" max="100"><div class="mu">Se aparta de cada ganancia bruta para reparaciones y repuestos grandes, y se descuenta de lo que te queda libre.</div></div>
+<div class="card"><h2>Reserva por desgaste de la bici (% de la ganancia bruta)</h2><input type="number" id="wr" inputmode="decimal" placeholder="Ej: 10" min="0" max="100"><div class="mu">Se aparta de cada ganancia bruta para reparaciones y repuestos grandes, y se descuenta de la ganancia neta para darte la neta real.</div></div>
 <div class="card"><h2>Ahorros en USD (acumulado)</h2><div class="big" id="sa"></div></div></div>
 <p class="mu" id="st"></p></section>
 </main>
@@ -68,7 +68,7 @@ const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:pe
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 const $=s=>document.querySelector(s);
 const TN={viaje:"Viaje",neg:"Gasto negocio",casa:"Gasto casa",fijo:"Entrada fija",ain:"Ahorro depósito",aout:"Ahorro retiro"};
-const CATS={neg:["Arreglos de la bici","Comida en la calle","Datos móviles","Repuestos","Otros"],casa:["Alimentos","Servicios","Transporte","Otros"]};
+const CATS={neg:["Arreglos de la bici","Comida en la calle","Datos móviles","Repuestos","Otros"]};
 let rows=[],col=null,cfgRef=null,cfg={},u1=null,u2=null,pm="s",off=0,ed=null;
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const fm=n=>n.toLocaleString("es",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -123,6 +123,7 @@ function row(r){
   const x=document.createElement("button");x.className="s";x.textContent="✕";x.onclick=()=>del(r,x);
   e.append(d,m,p,x);return e;
 }
+const vis=()=>rows.filter(r=>r.type!="casa"&&r.type!="fijo");
 const srt=a=>a.slice().sort((x,y)=>(y.date+y.ts)>(x.date+x.ts)?1:-1);
 function range(){
   const t=new Date();let a,b,l;
@@ -134,9 +135,9 @@ function range(){
 }
 function calc(l,c){
   const f=l.filter(r=>r.cur==c),s=t=>f.filter(r=>r.type==t).reduce((a,r)=>a+r.amt,0);
-  const g=s("viaje"),gn=s("neg"),n=g-gn,res=g*(cfg.wear||0)/100,fx=s("fijo"),h=s("casa"),cats={};
+  const g=s("viaje"),gn=s("neg"),n=g-gn,res=g*(cfg.wear||0)/100,cats={};
   f.filter(r=>r.type=="neg").forEach(r=>{const k=r.cat||"Sin categoría";cats[k]=(cats[k]||0)+r.amt});
-  return{g,gn,n,res,real:n-res,fx,h,libre:n-res+fx-h,cats,ef:f.filter(r=>r.type=="viaje"&&r.me=="efectivo").reduce((a,r)=>a+r.amt,0)};
+  return{g,gn,n,res,real:n-res,cats,ef:f.filter(r=>r.type=="viaje"&&r.me=="efectivo").reduce((a,r)=>a+r.amt,0)};
 }
 function chart(l,a,b){
   const N=pm=="s"?7:pm=="m"?b.getDate():12,I=Array(N).fill(0),G=Array(N).fill(0);
@@ -148,7 +149,7 @@ function chart(l,a,b){
 }
 function rS(){
   const[a,b,lab]=range(),A=iso(a),B=iso(b);$("#pl").textContent=lab;
-  const l=rows.filter(r=>r.date>=A&&r.date<=B),cl=n=>n<0?"neg":"pos";
+  const l=vis().filter(r=>r.date>=A&&r.date<=B),cl=n=>n<0?"neg":"pos";
   const C=calc(l,"CUP"),U=calc(l,"USD");
   const card=(t,x,c)=>`<div class="card"><h2>${t}</h2>
 <div class="r"><span>Ganancia bruta</span><b>${fm(x.g)} ${c}</b></div>
@@ -156,31 +157,28 @@ function rS(){
 <div class="r"><span>Ganancia neta</span><b class="${cl(x.n)}">${fm(x.n)} ${c}</b></div>
 <div class="r"><span>Reserva desgaste de la bici</span><b>−${fm(x.res)} ${c}</b></div>
 <div class="r"><span>Neta real (tras reserva)</span><b class="${cl(x.real)}">${fm(x.real)} ${c}</b></div>
-<div class="r"><span>Entrada fija</span><b>+${fm(x.fx)} ${c}</b></div>
-<div class="r"><span>Gastos de la casa</span><b>−${fm(x.h)} ${c}</b></div>
-<div class="r"><span>Libre tras gastos de la casa</span><b class="${cl(x.libre)}">${fm(x.libre)} ${c}</b></div>
 <div class="mu">Margen: ${x.g?Math.round(x.n/x.g*100)+"%":"—"} · Efectivo cobrado: ${fm(x.ef)}${Object.keys(x.cats).length?"<br>Gastos del negocio por categoría: "+Object.entries(x.cats).map(([k,v])=>k+" "+fm(v)).join(" · "):""}</div></div>`;
   $("#sm").innerHTML=card("Pesos cubanos (CUP)",C,"CUP")+card("Dólares (USD)",U,"USD");
   const E=t=>l.filter(r=>r.type==t).reduce((s,r)=>s+eq(r),0);
-  const g=E("viaje"),gn=E("neg"),res=g*(cfg.wear||0)/100,nr=g-gn-res,lb=nr+E("fijo")-E("casa");
+  const g=E("viaje"),gn=E("neg"),res=g*(cfg.wear||0)/100,nr=g-gn-res;
   const trips=l.filter(r=>r.type=="viaje").length,miss=l.some(r=>r.cur=="USD"&&r.type!="ain"&&r.type!="aout"&&!(r.rate||dr()));
   let v=`<h2>¿Se paga solo el negocio? (todo en CUP equivalente)</h2>`;
   if(!(g+gn))v+=`<div class="mu">Aún no hay viajes ni gastos del negocio en este período.</div>`;
-  else v+=`<div class="big ${cl(nr)}">${nr>=0?"Sí: utilidad de "+fm(nr)+" CUP":"No: pérdida de "+fm(-nr)+" CUP"}</div><div class="mu">${trips} viajes · ${trips?"ganancia neta real por viaje: "+fm(nr/trips)+" CUP · ":""}libre tras la casa: ${fm(lb)} CUP${dr()?" ("+fm(lb/dr())+" USD a tasa "+fm(dr())+")":""}${miss?"<br>Faltan tasas en movimientos en USD: escribe una tasa por defecto arriba.":""}</div>`;
+  else v+=`<div class="big ${cl(nr)}">${nr>=0?"Sí: utilidad de "+fm(nr)+" CUP":"No: pérdida de "+fm(-nr)+" CUP"}</div><div class="mu">${trips} viajes · ${trips?"ganancia neta real por viaje: "+fm(nr/trips)+" CUP · ":""}neta real en USD a la tasa por defecto: ${dr()?fm(nr/dr()):"—"}${miss?"<br>Faltan tasas en movimientos en USD: escribe una tasa por defecto arriba.":""}</div>`;
   $("#vd").innerHTML=v;
   $("#cc").innerHTML=pm=="d"?"":chart(l,a,b);$("#cc").hidden=pm=="d";
   $("#sa").textContent=fm(rows.reduce((s,r)=>s+(r.type=="ain"?r.amt:r.type=="aout"?-r.amt:0),0))+" USD";
 }
 function rH(){
   const m=$("#fm").value,t=$("#ft2").value,c=$("#fc").value,q=$("#fq").value.toLowerCase();
-  const l=srt(rows.filter(r=>(!m||r.date.startsWith(m))&&(!t||r.type==t)&&(!c||r.cur==c)&&(!q||((r.note||"")+" "+(r.cat||"")).toLowerCase().includes(q))));
+  const l=srt(vis().filter(r=>(!m||r.date.startsWith(m))&&(!t||r.type==t)&&(!c||r.cur==c)&&(!q||((r.note||"")+" "+(r.cat||"")).toLowerCase().includes(q))));
   const h=$("#hl");h.textContent="";l.slice(0,200).forEach(r=>h.append(row(r)));
   if(!l.length)h.innerHTML='<div class="mu">No hay movimientos con esos filtros.</div>';
   else if(l.length>200){const p=document.createElement("div");p.className="mu";p.textContent="Mostrando 200 de "+l.length+". Usa los filtros para acotar.";h.append(p)}
 }
 function render(){
-  rS();rH();const ls=$("#ls");ls.textContent="";srt(rows).slice(0,5).forEach(r=>ls.append(row(r)));
-  if(!rows.length)ls.innerHTML='<div class="mu">Todavía no has registrado nada.</div>';
+  rS();rH();const ls=$("#ls");ls.textContent="";srt(vis()).slice(0,5).forEach(r=>ls.append(row(r)));
+  if(!vis().length)ls.innerHTML='<div class="mu">Todavía no has registrado nada.</div>';
 }
 function show(n){["1","3","2"].forEach(k=>{$("#v"+k).hidden=k!=n;$("#t"+k).className=k==n?"on":""});render()}
 $("#t1").onclick=()=>show("1");$("#t3").onclick=()=>show("3");$("#t2").onclick=()=>show("2");
