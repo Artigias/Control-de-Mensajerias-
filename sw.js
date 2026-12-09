@@ -1,5 +1,7 @@
-const C="mensajeria-v1";
-self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(["./","index.html","manifest.webmanifest","icon.png"])).then(()=>self.skipWaiting()))});
+const C="mensajeria-v2";
+const G="https://www.gstatic.com/firebasejs/10.12.2/";
+const FILES=["./","index.html","manifest.webmanifest","icon.png",G+"firebase-app.js",G+"firebase-auth.js",G+"firebase-firestore.js"];
+self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>Promise.allSettled(FILES.map(f=>c.add(f)))).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{
   const u=new URL(e.request.url);
