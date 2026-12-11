@@ -67,7 +67,7 @@ if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch((
 const $=s=>document.querySelector(s);
 const TN={viaje:"Viaje",neg:"Gasto negocio",casa:"Gasto casa",fijo:"Entrada fija",ain:"Ahorro depósito",aout:"Ahorro retiro"};
 const CATS={neg:["Arreglos de la bici","Comida en la calle","Datos móviles","Repuestos","Otros"]};
-let rows=[],col=null,cfgRef=null,cfg={},u1=null,u2=null,pm="s",off=0,ed=null;
+let rows=[],col=null,cfgRef=null,cfg={},u1=null,u2=null,pm="s",off=0,ed=null,u3=null,u4=null,uid=null,sent={},sentOk=false,rowsOk=false,pct={casa:50,personal:30,ahorro:20},tm=null;
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const fm=n=>n.toLocaleString("es",{minimumFractionDigits:2,maximumFractionDigits:2});
 const dr=()=>parseFloat($("#tc").value)||0;
@@ -77,11 +77,12 @@ try{$("#tc").value=localStorage.getItem("tc")||""}catch(e){}
 
 onAuthStateChanged(auth,u=>{
   $("#lg").hidden=!!u;$("#ap").hidden=!u;
-  u1&&u1();u2&&u2();u1=u2=null;
+  u1&&u1();u2&&u2();u3&&u3();u4&&u4();u1=u2=u3=u4=null;uid=null;sent={};sentOk=rowsOk=false;
   if(!u){rows=[];col=null;return}
   col=collection(db,"users",u.uid,"tx");cfgRef=doc(db,"users",u.uid,"cfg","main");
-  u1=onSnapshot(col,s=>{rows=s.docs.map(d=>({id:d.id,...d.data()}));$("#st").textContent="Sesión: "+u.email+(s.metadata.fromCache?" · sin conexión (se guardará al volver)":" · sincronizado");render()},e=>{$("#st").textContent="Error: "+e.code});
+  u1=onSnapshot(col,{includeMetadataChanges:true},s=>{rows=s.docs.map(d=>({id:d.id,...d.data()}));rowsOk=!s.metadata.fromCache;sched();$("#st").textContent="Sesión: "+u.email+(s.metadata.fromCache?" · sin conexión (se guardará al volver)":" · sincronizado");render()},e=>{$("#st").textContent="Error: "+e.code});
   u2=onSnapshot(cfgRef,s=>{cfg=s.data()||{};$("#wr").value=cfg.wear??"";render()},()=>{});
+  startCasa(u);
 });
 const go=async f=>{$("#le").textContent="";try{await f(auth,$("#em").value.trim(),$("#pw").value)}catch(e){$("#le").textContent="Error: "+e.code}};
 $("#in").onclick=()=>go(signInWithEmailAndPassword);$("#up").onclick=()=>go(createUserWithEmailAndPassword);$("#out").onclick=()=>signOut(auth);
@@ -189,4 +190,31 @@ $("#ex").onclick=()=>{
   const csv="\ufefffecha,tipo,categoria,monto,moneda,tasa,metodo,nota\n"+srt(rows).map(r=>[r.date,TN[r.type],r.cat,r.amt,r.cur,r.rate||"",r.me,r.note].map(q).join(",")).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="mensajeria-"+iso(new Date())+".csv";document.body.append(a);a.click();a.remove();
 };
+
+// ---- Envío automático de la ganancia neta diaria a casa.html ----
+// Solo se envían los días desde esta fecha (cámbiala si quieres incluir días anteriores).
+const DESDE="2026-12-10";
+function sched(){clearTimeout(tm);tm=setTimeout(syncCasa,400)}
+function startCasa(u){
+  uid=u.uid;
+  u3=onSnapshot(collection(db,"pareja_mov"),{includeMetadataChanges:true},s=>{
+    sent={};s.docs.forEach(d=>{const x=d.data();if(d.id.startsWith("mens-")&&x.uid===uid)sent[d.id]=x.monto});
+    sentOk=!s.metadata.fromCache;sched();
+  },e=>{sentOk=false;$("#st").textContent+=" · No se puede enviar a la casa ("+e.code+"): revisa las reglas de Firestore"});
+  u4=onSnapshot(doc(db,"pareja_config","main"),s=>{const d=s.data();if(d&&d.pct)pct=d.pct;sched()},()=>{});
+}
+function syncCasa(){
+  if(!uid||!rowsOk||!sentOk)return;
+  const net={};
+  rows.forEach(r=>{if((r.type=="viaje"||r.type=="neg")&&(r.cur=="CUP"||r.cur=="USD")){const k=r.date+"|"+r.cur;net[k]=(net[k]||0)+(r.type=="viaje"?r.amt:-r.amt)}});
+  const all=new Set([...Object.keys(net),...Object.keys(sent).map(id=>id.slice(5,15)+"|"+id.slice(16))]);
+  for(const k of all){
+    const[date,cur]=k.split("|");if(date<DESDE)continue;
+    const n=Math.round((net[k]||0)*100)/100,id="mens-"+date+"-"+cur,ref=doc(db,"pareja_mov",id),ex=sent[id];
+    if(n>0){
+      if(ex===undefined)setDoc(ref,{uid,tipo:"ing",fecha:date,creado:Date.now(),monto:n,mon:cur,nota:"Utilidad del día",origen:"mensajeria",pct}).catch(()=>{});
+      else if(Math.abs(ex-n)>0.004)setDoc(ref,{monto:n},{merge:true}).catch(()=>{});
+    }else if(ex!==undefined)deleteDoc(ref).catch(()=>{});
+  }
+}
 </script></body></html>
