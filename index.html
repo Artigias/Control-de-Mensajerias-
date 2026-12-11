@@ -193,7 +193,7 @@ $("#ex").onclick=()=>{
 
 // ---- Envío automático de la ganancia neta diaria a casa.html ----
 // Solo se envían los días desde esta fecha (cámbiala si quieres incluir días anteriores).
-const DESDE="2026-12-10";
+const DESDE="2026-12-09";
 function sched(){clearTimeout(tm);tm=setTimeout(syncCasa,400)}
 function startCasa(u){
   uid=u.uid;
