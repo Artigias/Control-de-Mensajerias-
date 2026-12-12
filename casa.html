@@ -84,7 +84,7 @@ if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWo
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,addDoc,setDoc,deleteDoc,onSnapshot}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,addDoc,setDoc,deleteDoc,writeBatch,onSnapshot}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig={apiKey:"AIzaSyBUluSYEM9gbcUbHb0mDdQJVWdqBiJQgDw",authDomain:"control-de--mensajerias.firebaseapp.com",projectId:"control-de--mensajerias",storageBucket:"control-de--mensajerias.firebasestorage.app",messagingSenderId:"379639510765",appId:"1:379639510765:web:34f6149d49e4c71326bee4"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app);
@@ -125,7 +125,7 @@ function bal(){const B={caja:{CUP:0,USD:0},per:{CUP:0,USD:0},usd:0,cup:0};
   else if(mine&&m.tipo==='aho')B.usd+=m.signo*m.monto;
   else if(mine&&m.tipo==='cam'){B.cup-=m.cup;B.usd+=m.usd}}
  return B}
-const lab=m=>m.tipo==='ing'?(m.origen==='mensajeria'?'🚲 Mensajería':'Ingreso'):m.tipo==='gas'?m.cat+(m.destino==='personal'?' (personal)':' (casa)'):m.tipo==='aho'?(m.signo>0?'Depósito de ahorro':'Retiro de ahorro'):'Cambio CUP a USD';
+const lab=m=>m.tipo==='ing'?(m.origen==='mensajeria'?'🚲 Mensajería':m.origen==='cambio'?'💱 Cambio USD a CUP':'Ingreso'):m.tipo==='gas'?m.cat+(m.destino==='personal'?' (personal)':' (casa)'):m.tipo==='aho'?(m.signo>0?'Depósito de ahorro':m.origen==='cambio'?'💱 Cambio USD a CUP':'Retiro de ahorro'):'Cambio CUP a USD';
 const amt=m=>m.tipo==='ing'?['+'+fmt(m.monto)+' '+m.mon,'pos']:m.tipo==='gas'?['−'+fmt(m.monto)+' '+m.mon,'neg']:m.tipo==='aho'?[(m.signo>0?'+':'−')+fmt(m.monto)+' USD',m.signo>0?'pos':'neg']:['−'+fmt(m.cup)+' CUP → +'+fmt(m.usd)+' USD',''];
 function rowH(m){const[a,k]=amt(m),del=m.uid===me.uid&&m.origen!=='mensajeria';
  return`<div class="row"><div>${esc(lab(m))}${m.uid!==me.uid?' · '+esc(nom(m.uid)):''}<small>${m.fecha}${m.nota?' · '+esc(m.nota):''}${m.pend?' · ⏳':''}</small></div><div><b class="${k}">${a}</b>${del?`<button class="x" data-a="del" data-id="${m.id}" aria-label="Borrar">✕</button>`:''}</div></div>`}
@@ -134,7 +134,7 @@ const bars=o=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]),mx=e[0]?e[0][1]:
 // ---------- pantallas ----------
 function rInicio(){const B=bal(),t=hoy(),d=new Date(),dias=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()+1;
  const cajaEq=eq('CUP',B.caja.CUP)+eq('USD',B.caja.USD),hi={CUP:0,USD:0},hg={CUP:0,USD:0};
- movs.filter(m=>m.fecha===t&&m.uid===me.uid).forEach(m=>{if(m.tipo==='ing')hi[m.mon]+=m.monto;if(m.tipo==='gas')hg[m.mon]+=m.monto});
+ movs.filter(m=>m.fecha===t&&m.uid===me.uid).forEach(m=>{if(m.tipo==='ing'&&m.origen!=='cambio')hi[m.mon]+=m.monto;if(m.tipo==='gas')hg[m.mon]+=m.monto});
  const seen=new Set();chips=[];
  for(const m of movs){if(chips.length>=4)break;if(m.tipo!=='gas'||m.uid!==me.uid)continue;const k=[m.cat,m.destino,m.mon,m.monto,m.nota].join('|');if(seen.has(k))continue;seen.add(k);chips.push(m)}
  const rec=movs.filter(vis).slice(0,15);
@@ -151,7 +151,7 @@ function rng(){const n=new Date();
  const d=new Date(n.getFullYear(),n.getMonth()+off,1),e=new Date(d.getFullYear(),d.getMonth()+1,0);return[ymd(d),ymd(e),MES[d.getMonth()]+' '+d.getFullYear()]}
 function rResumen(){const[a,b,l]=rng(),L=movs.filter(m=>m.fecha>=a&&m.fecha<=b&&vis(m));
  const ip={},ap={CUP:0,USD:0},gc={CUP:0,USD:0},cat={},mine={},mt={CUP:0,USD:0};
- for(const m of L){if(m.tipo==='ing'){(ip[m.uid]=ip[m.uid]||{CUP:0,USD:0})[m.mon]+=m.monto;ap[m.mon]+=m.monto*(m.pct||cfg.pct).casa/100}
+ for(const m of L){if(m.tipo==='ing'){if(m.origen!=='cambio')(ip[m.uid]=ip[m.uid]||{CUP:0,USD:0})[m.mon]+=m.monto;ap[m.mon]+=m.monto*(m.pct||cfg.pct).casa/100}
   else if(m.tipo==='gas'){const e=eq(m.mon,m.monto);if(m.destino==='casa'){gc[m.mon]+=m.monto;cat[m.cat]=(cat[m.cat]||0)+e}else{mt[m.mon]+=m.monto;mine[m.cat]=(mine[m.cat]||0)+e}}}
  const dif={CUP:ap.CUP-gc.CUP,USD:ap.USD-gc.USD};
  return`<div class="nav"><button data-a="nav" data-d="-1">‹</button><b>${l}</b><button data-a="nav" data-d="1">›</button></div>
@@ -166,6 +166,7 @@ function rAhorro(){const B=bal(),h=movs.filter(m=>m.uid===me.uid&&(m.tipo==='aho
  return`<h1>Mi ahorro</h1><div class="card"><h3>Saldo en USD</h3><div class="num">${fmt(B.usd)} USD</div><div class="mu">CUP pendientes de cambiar: <b>${fmt(B.cup)} CUP</b></div><div class="mu">Total ≈ ${fmt(B.usd*cfg.tasa+B.cup)} CUP</div></div>
  <div class="seg"><button data-a="aho" data-k="dep">Depositar</button><button data-a="aho" data-k="ret">Retirar</button></div>
  <button class="big" data-a="cam">Cambiar CUP a USD</button>
+ <button class="big" data-a="cam2" style="background:none;color:var(--ac)">Cambiar USD a CUP</button>
  <div class="card"><h3>Historial</h3>${h.length?h.map(hr).join(''):'<p class="mu">Sin movimientos de ahorro.</p>'}</div>`}
 
 function rAjustes(){const P=cfg.pct;
@@ -199,6 +200,10 @@ function save(t){const m=pn($('#f_m').value);if(!(m>0))return toast('Escribe un 
  add(t==='ing'?{...b,tipo:'ing',origen:'manual',pct:{...cfg.pct}}:{...b,tipo:'gas',cat:val('f_cat'),destino:val('f_des')});close()}
 function ahoForm(k){sheet(`<h2>${k==='dep'?'Depositar USD':'Retirar USD'}</h2><input id="f_m" inputmode="decimal" placeholder="Monto en USD" autofocus><input id="f_n" placeholder="Nota (opcional)"><button class="big" data-a="saveAho" data-k="${k}">Guardar</button>`)}
 function camForm(){sheet(`<h2>Cambiar CUP a USD</h2><input id="f_cup" inputmode="decimal" placeholder="CUP entregados"><input id="f_usd" inputmode="decimal" placeholder="USD recibidos"><div id="tr" class="prev">Tasa real: escribe ambos montos</div><button class="big" data-a="saveCam">Guardar</button>`)}
+function cam2Form(){const B=bal(),t=localStorage.getItem('casa_tasa_cam')||cfg.tasa;
+ sheet(`<h2>Cambiar USD a CUP</h2><div class="mu">Disponible en tu ahorro: <b>${fmt(B.usd)} USD</b></div><input id="g_usd" inputmode="decimal" placeholder="USD a cambiar" autofocus><input id="g_t" inputmode="decimal" placeholder="Tasa: 1 USD = ? CUP" value="${t}"><div id="tr2" class="prev">Escribe los USD y la tasa</div><button class="big" data-a="saveCam2">Guardar</button>`)}
+function pv2(){const u=pn($('#g_usd').value),t=pn($('#g_t').value),e=$('#tr2');if(!e)return;
+ e.innerHTML=u>0&&t>0?`Retiras <b>${fmt(u)} USD</b> a tasa ${fmt(t)} · entran <b>${fmt(u*t)} CUP</b> completos a la caja común`:'Escribe los USD y la tasa'}
 function nameForm(){sheet(`<h2>¿Cómo te llamas?</h2><input id="f_nm" placeholder="Tu nombre" autofocus><button class="big" data-a="saveName">Guardar</button>`)}
 const setCfg=d=>setDoc(cfgRef,d,{merge:true}).catch(e=>toast('No se pudo guardar: '+errMsg(e)));
 
@@ -212,22 +217,29 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  else if(a==='pick'){el.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('on'));el.classList.add('on');prev()}
  else if(a==='save')save(D.t);
  else if(a==='rep'){const m=chips[+D.i];add({uid:me.uid,tipo:'gas',fecha:hoy(),creado:Date.now(),monto:m.monto,mon:m.mon,cat:m.cat,destino:m.destino,nota:m.nota||''});toast('Gasto repetido')}
- else if(a==='del'){if(confirm('¿Borrar este movimiento?'))deleteDoc(doc(db,'pareja_mov',D.id)).catch(x=>toast('No se pudo borrar: '+errMsg(x)))}
+ else if(a==='del'){const m=movs.find(x=>x.id===D.id);if(confirm(m&&m.cid?'Es parte de un cambio USD a CUP: se borrarán los dos registros. ¿Continuar?':'¿Borrar este movimiento?')){const wb=writeBatch(db);(m&&m.cid?movs.filter(x=>x.cid===m.cid&&x.uid===me.uid):[{id:D.id}]).forEach(x=>wb.delete(doc(db,'pareja_mov',x.id)));wb.commit().catch(x=>toast('No se pudo borrar: '+errMsg(x)))}}
  else if(a==='nav'){off+=+D.d;render()}
  else if(a==='mode'){mode=D.m;off=0;render()}
  else if(a==='aho')ahoForm(D.k);
  else if(a==='saveAho'){const m=pn($('#f_m').value);if(!(m>0))return toast('Escribe un monto mayor que 0');
   add({uid:me.uid,tipo:'aho',fecha:hoy(),creado:Date.now(),monto:m,mon:'USD',signo:D.k==='dep'?1:-1,nota:$('#f_n').value.trim()});close()}
  else if(a==='cam')camForm();
+ else if(a==='cam2')cam2Form();
  else if(a==='saveCam'){const c=pn($('#f_cup').value),u=pn($('#f_usd').value);if(!(c>0&&u>0))return toast('Escribe los CUP y los USD');
   add({uid:me.uid,tipo:'cam',fecha:hoy(),creado:Date.now(),monto:c,mon:'CUP',cup:c,usd:u,nota:'Tasa real '+fmt(c/u)});close()}
+ else if(a==='saveCam2'){const u=pn($('#g_usd').value),t=pn($('#g_t').value);if(!(u>0&&t>0))return toast('Escribe los USD y la tasa');
+  if(u>bal().usd+1e-9)return toast('Solo tienes '+fmt(bal().usd)+' USD en tu ahorro');
+  const c=Math.round(u*t*100)/100,id='c'+Date.now(),b={uid:me.uid,fecha:hoy(),creado:Date.now(),origen:'cambio',cid:id,nota:'Cambio de '+fmt(u)+' USD a tasa '+fmt(t)},wb=writeBatch(db);
+  wb.set(doc(movCol),{...b,tipo:'aho',monto:u,mon:'USD',signo:-1});
+  wb.set(doc(movCol),{...b,tipo:'ing',monto:c,mon:'CUP',pct:{casa:100,personal:0,ahorro:0}});
+  wb.commit().catch(x=>toast('No se pudo guardar: '+errMsg(x)));localStorage.setItem('casa_tasa_cam',t);close();toast('Cambio guardado: +'+fmt(c)+' CUP en la caja común')}
  else if(a==='saveName'){const n=$('#f_nm').value.trim();if(!n)return toast('Escribe tu nombre');setCfg({nombres:{[me.uid]:n}});close()}
  else if(a==='ajs'){const c=pn($('#s_c').value),p=pn($('#s_p').value),h=pn($('#s_a').value),t=pn($('#s_t').value),n=$('#s_n').value.trim();
   if([c,p,h].some(x=>!(x>=0))||Math.abs(c+p+h-100)>0.001)return toast('Los porcentajes deben sumar 100');
   if(!(t>0))return toast('La tasa debe ser mayor que 0');
   setCfg({pct:{casa:c,personal:p,ahorro:h},tasa:t,...(n?{nombres:{[me.uid]:n}}:{})});toast('Ajustes guardados')}
  else if(a==='logout')signOut(auth)});
-document.addEventListener('input',e=>{if(e.target.id==='f_m')prev();if(e.target.id==='f_cup'||e.target.id==='f_usd'){const c=pn($('#f_cup').value),u=pn($('#f_usd').value);$('#tr').textContent=c>0&&u>0?'Tasa real: 1 USD = '+fmt(c/u)+' CUP':'Tasa real: escribe ambos montos'}});
+document.addEventListener('input',e=>{if(e.target.id==='f_m')prev();if(e.target.id==='g_usd'||e.target.id==='g_t')pv2();if(e.target.id==='f_cup'||e.target.id==='f_usd'){const c=pn($('#f_cup').value),u=pn($('#f_usd').value);$('#tr').textContent=c>0&&u>0?'Tasa real: 1 USD = '+fmt(c/u)+' CUP':'Tasa real: escribe ambos montos'}});
 addEventListener('online',render);addEventListener('offline',render);
 
 // ---------- datos en tiempo real ----------
