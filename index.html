@@ -30,22 +30,22 @@ button.s{background:none;color:var(--mu);border:1px solid var(--bd);width:auto;p
 <div id="le" class="mu neg"></div></div></section>
 
 <section id="ap" hidden>
-<div class="tabs"><button id="t1" class="on">Registrar</button><button id="t3">Historial</button><button id="t2">Resumen</button><button id="out" class="s">Salir</button></div>
+<div class="tabs"><button id="t1" class="on">Registrar</button><button id="t3">Historial</button><button id="t2">Resumen</button><button id="t4">Fondo</button><button id="out" class="s">Salir</button></div>
 
 <div id="v1"><div class="card"><h2 id="ft">Nuevo movimiento</h2><div class="g">
 <input type="date" id="d">
-<select id="ty"><option value="viaje">Viaje (ingreso)</option><option value="neg">Gasto del negocio</option><option value="ain">Ahorro: depositar</option><option value="aout">Ahorro: retirar</option></select>
+<select id="ty"><option value="viaje">Viaje (ingreso)</option><option value="neg">Gasto del negocio</option></select>
 <select id="cat"></select>
 <input type="number" id="am" inputmode="decimal" placeholder="Monto" min="0" step="0.01">
 <select id="cu"><option>CUP</option><option>USD</option></select>
-<input type="number" id="rt" inputmode="decimal" placeholder="Tasa CUP por 1 USD" step="0.01">
+<input type="number" id="rt" inputmode="decimal" placeholder="Tasa del día (CUP por 1 USD)" step="0.01">
 <select id="me"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option></select>
-<input id="no" placeholder="Nota (opcional)"></div>
+<input id="no" placeholder="Nota (opcional)"><label id="fdw" class="mu" style="display:flex;gap:8px;align-items:center;grid-column:1/-1"><input type="checkbox" id="fd" style="width:auto">Pagar con el fondo de la bici</label></div>
 <div style="height:8px"></div><div class="g"><button id="sv">Guardar</button><button id="cx" class="s" style="width:100%" hidden>Cancelar edición</button></div><div id="msg" class="mu"></div></div>
 <div class="card"><h2>Últimos movimientos</h2><div id="ls"></div></div></div>
 
 <div id="v3" hidden><div class="card"><h2>Historial</h2><div class="g">
-<input type="month" id="fm"><select id="ft2"><option value="">Todos los tipos</option><option value="viaje">Viajes</option><option value="neg">Gastos negocio</option><option value="ain">Ahorro depósito</option><option value="aout">Ahorro retiro</option></select>
+<input type="month" id="fm"><select id="ft2"><option value="">Todos los tipos</option><option value="viaje">Viajes</option><option value="neg">Gastos negocio</option><option value="fcam">Cambios del fondo</option></select>
 <select id="fc"><option value="">CUP y USD</option><option>CUP</option><option>USD</option></select><input id="fq" placeholder="Buscar en nota o categoría"></div>
 <div style="height:8px"></div><div id="hl"></div><div style="height:8px"></div><button id="ex" class="s" style="width:100%">Descargar todo (CSV para Excel)</button></div></div>
 
@@ -54,8 +54,12 @@ button.s{background:none;color:var(--mu);border:1px solid var(--bd);width:auto;p
 <input type="number" id="tc" inputmode="decimal" placeholder="Tasa por defecto (CUP por USD)"></div>
 <div class="nav"><button class="s" id="pv">‹</button><span id="pl"></span><button class="s" id="nx">›</button></div>
 <div id="vd" class="card"></div><div id="cc" class="card"></div><div id="sm"></div>
-<div class="card"><h2>Reserva por desgaste de la bici (% de la ganancia bruta)</h2><input type="number" id="wr" inputmode="decimal" placeholder="Ej: 10" min="0" max="100"><div class="mu">Se aparta de cada ganancia bruta para reparaciones y repuestos grandes, y se descuenta de la ganancia neta para darte la neta real.</div></div>
-<div class="card"><h2>Ahorros en USD (acumulado)</h2><div class="big" id="sa"></div></div></div>
+</div>
+<div id="v4" hidden>
+<div class="card"><h2>Fondo de la bici (en USD)</h2><div id="fs"></div></div>
+<div class="card"><h2>Registrar cambio a USD físicos</h2><div class="g"><input type="number" id="fcu" inputmode="decimal" placeholder="USD que cambiaste" step="0.01"><input type="number" id="fcr" inputmode="decimal" placeholder="Tasa (CUP por 1 USD)" step="0.01"></div><div style="height:8px"></div><button id="fcb">Registrar</button><div id="fcm" class="mu"></div></div>
+<div class="card"><h2>Reserva por desgaste de la bici (% de la ganancia bruta)</h2><input type="number" id="wr" inputmode="decimal" placeholder="Ej: 10" min="0" max="100"><div class="mu">Se aparta de cada viaje, se convierte a USD con la tasa del día y entra al fondo. Solo aplica a los viajes que guardes a partir de ahora.</div></div>
+<div class="card"><h2>Movimientos del fondo</h2><div id="fl"></div></div></div>
 <p class="mu" id="st"></p></section>
 </main>
 <script type="module">
@@ -65,7 +69,7 @@ const auth=getAuth(app);
 const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 const $=s=>document.querySelector(s);
-const TN={viaje:"Viaje",neg:"Gasto negocio",casa:"Gasto casa",fijo:"Entrada fija",ain:"Ahorro depósito",aout:"Ahorro retiro"};
+const TN={viaje:"Viaje",neg:"Gasto negocio",casa:"Gasto casa",fijo:"Entrada fija",ain:"Ahorro depósito",aout:"Ahorro retiro",fcam:"Cambio a USD del fondo"};
 const CATS={neg:["Arreglos de la bici","Comida en la calle","Datos móviles","Repuestos","Otros"]};
 let rows=[],col=null,cfgRef=null,cfg={},u1=null,u2=null,pm="s",off=0,ed=null,u3=null,u4=null,uid=null,sent={},sentOk=false,rowsOk=false,pct={casa:50,personal:30,ahorro:20},tm=null;
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -89,21 +93,23 @@ $("#in").onclick=()=>go(signInWithEmailAndPassword);$("#up").onclick=()=>go(crea
 $("#wr").onchange=()=>setDoc(cfgRef,{wear:Math.min(100,Math.max(0,parseFloat($("#wr").value)||0))}).catch(()=>{});
 
 function fc(){
-  const ty=$("#ty").value,c=CATS[ty],sav=ty[0]=="a";
+  const ty=$("#ty").value,c=CATS[ty];
   $("#cat").hidden=!c;if(c)$("#cat").innerHTML=c.map(x=>`<option>${x}</option>`).join("");
-  $("#cu").disabled=sav;if(sav)$("#cu").value="USD";
-  const showR=$("#cu").value=="USD"&&!sav;$("#rt").hidden=!showR;
-  if(showR&&!$("#rt").value&&!ed)$("#rt").value=dr()||"";
+  $("#fdw").hidden=ty!="neg";if(ty!="neg")$("#fd").checked=false;
+  if(!$("#rt").value&&!ed)$("#rt").value=dr()||"";
 }
 $("#ty").onchange=fc;$("#cu").onchange=fc;fc();
-function reset(){ed=null;$("#ft").textContent="Nuevo movimiento";$("#sv").textContent="Guardar";$("#cx").hidden=true;$("#am").value="";$("#no").value="";fc()}
+function reset(){ed=null;$("#ft").textContent="Nuevo movimiento";$("#sv").textContent="Guardar";$("#cx").hidden=true;$("#am").value="";$("#no").value="";$("#fd").checked=false;fc()}
 $("#cx").onclick=()=>{reset();$("#msg").textContent=""};
 $("#sv").onclick=()=>{
   const am=parseFloat($("#am").value);
   if(!(am>0)){$("#msg").textContent="Escribe un monto mayor que cero.";return}
-  const ty=$("#ty").value,sav=ty[0]=="a",cur=sav?"USD":$("#cu").value;
-  const rate=cur=="USD"&&!sav?(parseFloat($("#rt").value)||dr()):0;
+  const ty=$("#ty").value,cur=$("#cu").value,fd=ty=="neg"&&$("#fd").checked,rate=parseFloat($("#rt").value)||dr()||0;
+  if(rate<=0&&((ty=="viaje"&&(cfg.wear||0)>0)||fd)){$("#msg").textContent="Escribe la tasa del día (CUP por 1 USD) para calcular el fondo.";return}
   const o={date:$("#d").value||iso(new Date()),type:ty,cat:CATS[ty]?$("#cat").value:"",amt:am,cur,rate,me:$("#me").value,note:$("#no").value.slice(0,80),ts:Date.now()};
+  const E=cur=="CUP"?am:am*rate;
+  if(ty=="viaje"&&rate>0&&(cfg.wear||0)>0)o.res=Math.round(E*cfg.wear/100/rate*100)/100;
+  if(fd){o.fund=true;o.fu=Math.round(E/rate*100)/100}
   setDoc(doc(col,ed||"t"+Date.now()+Math.floor(Math.random()*1000)),o).catch(e=>{$("#msg").textContent="No se pudo guardar: "+e.code});
   if(rate){$("#tc").value=rate;try{localStorage.setItem("tc",rate)}catch(e){}}
   $("#msg").textContent=ed?"Cambios guardados ✓":"Guardado ✓";reset();
@@ -111,18 +117,18 @@ $("#sv").onclick=()=>{
 function edit(r){
   ed=r.id;show("1");$("#ft").textContent="Editando movimiento";$("#sv").textContent="Guardar cambios";$("#cx").hidden=false;
   $("#d").value=r.date;$("#ty").value=r.type;fc();if(r.cat)$("#cat").value=r.cat;
-  $("#am").value=r.amt;$("#cu").value=r.cur;fc();$("#rt").value=r.rate||"";$("#me").value=r.me||"efectivo";$("#no").value=r.note||"";scrollTo(0,0);
+  $("#am").value=r.amt;$("#cu").value=r.cur;fc();$("#rt").value=r.rate||"";$("#fd").checked=!!r.fund;$("#me").value=r.me||"efectivo";$("#no").value=r.note||"";scrollTo(0,0);
 }
 function del(r,b){if(b.dataset.c!="1"){b.dataset.c="1";b.textContent="¿Seguro?";return}deleteDoc(doc(col,r.id)).catch(()=>{})}
 function row(r){
   const e=document.createElement("div");e.className="li";
-  const d=document.createElement("div");d.textContent=r.date+" · "+TN[r.type]+(r.cat?" · "+r.cat:"")+(r.note?" · "+r.note:"")+(r.cur=="USD"&&r.rate?" · tasa "+r.rate:"");
+  const d=document.createElement("div");d.textContent=r.date+" · "+TN[r.type]+(r.cat?" · "+r.cat:"")+(r.note?" · "+r.note:"")+(r.rate?" · tasa "+r.rate:"")+(r.fund?" · pagado con el fondo":"");
   const m=document.createElement("b");m.textContent=fm(r.amt)+" "+r.cur;
-  const p=document.createElement("button");p.className="s";p.textContent="✎";p.onclick=()=>edit(r);
+  const p=document.createElement("button");p.className="s";p.textContent="✎";p.onclick=()=>edit(r);p.hidden=r.type=="fcam";
   const x=document.createElement("button");x.className="s";x.textContent="✕";x.onclick=()=>del(r,x);
   e.append(d,m,p,x);return e;
 }
-const vis=()=>rows.filter(r=>r.type!="casa"&&r.type!="fijo");
+const vis=()=>rows.filter(r=>!["casa","fijo","ain","aout"].includes(r.type));
 const srt=a=>a.slice().sort((x,y)=>(y.date+y.ts)>(x.date+x.ts)?1:-1);
 function range(){
   const t=new Date();let a,b,l;
@@ -134,9 +140,9 @@ function range(){
 }
 function calc(l,c){
   const f=l.filter(r=>r.cur==c),s=t=>f.filter(r=>r.type==t).reduce((a,r)=>a+r.amt,0);
-  const g=s("viaje"),gn=s("neg"),n=g-gn,res=g*(cfg.wear||0)/100,cats={};
+  const g=s("viaje"),gn=s("neg"),n=g-gn,res=g*(cfg.wear||0)/100,uf=f.filter(r=>r.type=="neg"&&r.fund).reduce((a,r)=>a+r.amt,0),cats={};
   f.filter(r=>r.type=="neg").forEach(r=>{const k=r.cat||"Sin categoría";cats[k]=(cats[k]||0)+r.amt});
-  return{g,gn,n,res,real:n-res,cats,ef:f.filter(r=>r.type=="viaje"&&r.me=="efectivo").reduce((a,r)=>a+r.amt,0)};
+  return{g,gn,n,res,uf,real:n-res+uf,cats,ef:f.filter(r=>r.type=="viaje"&&r.me=="efectivo").reduce((a,r)=>a+r.amt,0)};
 }
 function chart(l,a,b){
   const N=pm=="s"?7:pm=="m"?b.getDate():12,I=Array(N).fill(0),G=Array(N).fill(0);
@@ -155,18 +161,18 @@ function rS(){
 <div class="r"><span>Gastos del negocio</span><b>−${fm(x.gn)} ${c}</b></div>
 <div class="r"><span>Ganancia neta</span><b class="${cl(x.n)}">${fm(x.n)} ${c}</b></div>
 <div class="r"><span>Reserva desgaste de la bici</span><b>−${fm(x.res)} ${c}</b></div>
+<div class="r"><span>Reparaciones pagadas con el fondo (+)</span><b>+${fm(x.uf)} ${c}</b></div>
 <div class="r"><span>Neta real (tras reserva)</span><b class="${cl(x.real)}">${fm(x.real)} ${c}</b></div>
 <div class="mu">Margen: ${x.g?Math.round(x.n/x.g*100)+"%":"—"} · Efectivo cobrado: ${fm(x.ef)}${Object.keys(x.cats).length?"<br>Gastos del negocio por categoría: "+Object.entries(x.cats).map(([k,v])=>k+" "+fm(v)).join(" · "):""}</div></div>`;
   $("#sm").innerHTML=card("Pesos cubanos (CUP)",C,"CUP")+card("Dólares (USD)",U,"USD");
   const E=t=>l.filter(r=>r.type==t).reduce((s,r)=>s+eq(r),0);
-  const g=E("viaje"),gn=E("neg"),res=g*(cfg.wear||0)/100,nr=g-gn-res;
-  const trips=l.filter(r=>r.type=="viaje").length,miss=l.some(r=>r.cur=="USD"&&r.type!="ain"&&r.type!="aout"&&!(r.rate||dr()));
+  const uf=l.filter(r=>r.type=="neg"&&r.fund).reduce((s,r)=>s+eq(r),0),g=E("viaje"),gn=E("neg"),res=g*(cfg.wear||0)/100,nr=g-gn-res+uf;
+  const trips=l.filter(r=>r.type=="viaje").length,miss=l.some(r=>r.cur=="USD"&&!(r.rate||dr()));
   let v=`<h2>¿Se paga solo el negocio? (todo en CUP equivalente)</h2>`;
   if(!(g+gn))v+=`<div class="mu">Aún no hay viajes ni gastos del negocio en este período.</div>`;
   else v+=`<div class="big ${cl(nr)}">${nr>=0?"Sí: utilidad de "+fm(nr)+" CUP":"No: pérdida de "+fm(-nr)+" CUP"}</div><div class="mu">${trips} viajes · ${trips?"ganancia neta real por viaje: "+fm(nr/trips)+" CUP · ":""}neta real en USD a la tasa por defecto: ${dr()?fm(nr/dr()):"—"}${miss?"<br>Faltan tasas en movimientos en USD: escribe una tasa por defecto arriba.":""}</div>`;
   $("#vd").innerHTML=v;
   $("#cc").innerHTML=pm=="d"?"":chart(l,a,b);$("#cc").hidden=pm=="d";
-  $("#sa").textContent=fm(rows.reduce((s,r)=>s+(r.type=="ain"?r.amt:r.type=="aout"?-r.amt:0),0))+" USD";
 }
 function rH(){
   const m=$("#fm").value,t=$("#ft2").value,c=$("#fc").value,q=$("#fq").value.toLowerCase();
@@ -176,19 +182,49 @@ function rH(){
   else if(l.length>200){const p=document.createElement("div");p.className="mu";p.textContent="Mostrando 200 de "+l.length+". Usa los filtros para acotar.";h.append(p)}
 }
 function render(){
-  rS();rH();const ls=$("#ls");ls.textContent="";srt(vis()).slice(0,5).forEach(r=>ls.append(row(r)));
+  rS();rH();rF();const ls=$("#ls");ls.textContent="";srt(vis()).slice(0,5).forEach(r=>ls.append(row(r)));
   if(!vis().length)ls.innerHTML='<div class="mu">Todavía no has registrado nada.</div>';
 }
-function show(n){["1","3","2"].forEach(k=>{$("#v"+k).hidden=k!=n;$("#t"+k).className=k==n?"on":""});render()}
-$("#t1").onclick=()=>show("1");$("#t3").onclick=()=>show("3");$("#t2").onclick=()=>show("2");
+function show(n){["1","3","2","4"].forEach(k=>{$("#v"+k).hidden=k!=n;$("#t"+k).className=k==n?"on":""});render()}
+$("#t1").onclick=()=>show("1");$("#t3").onclick=()=>show("3");$("#t2").onclick=()=>show("2");$("#t4").onclick=()=>show("4");
 $("#pm").onchange=e=>{pm=e.target.value;off=0;render()};
 $("#pv").onclick=()=>{off--;render()};$("#nx").onclick=()=>{off++;render()};
 $("#tc").oninput=()=>{try{localStorage.setItem("tc",$("#tc").value)}catch(e){}render()};
 ["fm","ft2","fc","fq"].forEach(i=>$("#"+i).oninput=rH);
 $("#ex").onclick=()=>{
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const csv="\ufefffecha,tipo,categoria,monto,moneda,tasa,metodo,nota\n"+srt(rows).map(r=>[r.date,TN[r.type],r.cat,r.amt,r.cur,r.rate||"",r.me,r.note].map(q).join(",")).join("\n");
+  const csv="\ufefffecha,tipo,categoria,monto,moneda,tasa,metodo,nota,reserva_usd,fondo_usd\n"+srt(rows).map(r=>[r.date,TN[r.type],r.cat,r.amt,r.cur,r.rate||"",r.me,r.note,r.res||"",r.fu||""].map(q).join(",")).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="mensajeria-"+iso(new Date())+".csv";document.body.append(a);a.click();a.remove();
+};
+
+function fund(){
+  let ap=0,us=0,fis=0;
+  rows.forEach(r=>{if(r.type=="viaje"&&r.res){ap+=r.res;if(r.cur=="USD")fis+=r.res}if(r.type=="neg"&&r.fund)us+=r.fu||0;if(r.type=="fcam")fis+=r.amt});
+  const saldo=ap-us,resp=Math.max(0,Math.min(saldo,fis-us));
+  return{ap,us,saldo,resp,pen:Math.max(0,saldo-resp)};
+}
+function rF(){
+  const F=fund(),t=dr(),w=cfg.wear||0;
+  $("#fs").innerHTML=`<div class="big ${F.saldo<0?"neg":"pos"}">${fm(F.saldo)} USD</div>
+<div class="mu">${t?"≈ "+fm(F.saldo*t)+" CUP a la tasa por defecto ("+fm(t)+")":"Escribe una tasa por defecto en Resumen para ver el equivalente en CUP."}</div>
+<div class="r"><span>Aportado por viajes</span><b>+${fm(F.ap)} USD</b></div>
+<div class="r"><span>Pagado en reparaciones</span><b>−${fm(F.us)} USD</b></div>
+<div class="r"><span>Respaldado con dólares reales</span><b class="pos">${fm(F.resp)} USD</b></div>
+<div class="r"><span>Pendiente por cambiar a USD</span><b class="${F.pen>0?"neg":""}">${fm(F.pen)} USD${t?" (≈ "+fm(F.pen*t)+" CUP)":""}</b></div>
+<div class="mu">Reserva actual: ${w} % de cada ganancia bruta. Los viajes en USD respaldan solos su parte; la de los viajes en CUP queda pendiente hasta que la cambies. Los pagos de reparaciones se descuentan primero de los dólares reales.</div>`;
+  if(!$("#fcr").value&&t)$("#fcr").value=t;
+  const L=[];rows.forEach(r=>{if(r.type=="viaje"&&r.res)L.push([r,"Aporte del viaje","+"+fm(r.res)]);else if(r.type=="neg"&&r.fund)L.push([r,"Reparación pagada"+(r.cat?" · "+r.cat:""),"−"+fm(r.fu||0)]);else if(r.type=="fcam")L.push([r,"Cambio a USD físicos",fm(r.amt)])});
+  L.sort((x,y)=>(y[0].date+y[0].ts)>(x[0].date+x[0].ts)?1:-1);
+  const h=$("#fl");h.textContent="";
+  L.slice(0,20).forEach(([r,lb,v])=>{const e=document.createElement("div");e.className="li";const d=document.createElement("div");d.textContent=r.date+" · "+lb+(r.note&&r.type!="fcam"?" · "+r.note:"");const b=document.createElement("b");b.textContent=v+" USD";e.append(d,b);h.append(e)});
+  if(!L.length)h.innerHTML='<div class="mu">Todavía no hay movimientos del fondo. Se llenará con los viajes que guardes a partir de ahora.</div>';
+}
+$("#fcb").onclick=()=>{
+  const u=parseFloat($("#fcu").value),F=fund(),t=parseFloat($("#fcr").value)||dr();
+  if(!(u>0)){$("#fcm").textContent="Escribe los USD que cambiaste.";return}
+  if(u>F.pen+0.005){$("#fcm").textContent="Solo hay "+fm(F.pen)+" USD pendientes por cambiar.";return}
+  setDoc(doc(col,"t"+Date.now()+Math.floor(Math.random()*1000)),{date:iso(new Date()),type:"fcam",cat:"",amt:u,cur:"USD",rate:t||0,me:"efectivo",note:"Cambio a USD del fondo",ts:Date.now()}).catch(e=>{$("#fcm").textContent="No se pudo guardar: "+e.code});
+  $("#fcu").value="";$("#fcm").textContent="Registrado ✓";
 };
 
 // ---- Envío automático de la ganancia neta diaria a casa.html ----
