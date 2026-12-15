@@ -59,6 +59,7 @@ button.s{background:none;color:var(--mu);border:1px solid var(--bd);width:auto;p
 <div class="card"><h2>Fondo de la bici (en USD)</h2><div id="fs"></div></div>
 <div class="card"><h2>Registrar cambio a USD físicos</h2><div class="g"><input type="number" id="fcu" inputmode="decimal" placeholder="USD que cambiaste" step="0.01"><input type="number" id="fcr" inputmode="decimal" placeholder="Tasa (CUP por 1 USD)" step="0.01"></div><div style="height:8px"></div><button id="fcb">Registrar</button><div id="fcm" class="mu"></div></div>
 <div class="card"><h2>Reserva por desgaste de la bici (% de la ganancia bruta)</h2><input type="number" id="wr" inputmode="decimal" placeholder="Ej: 10" min="0" max="100"><div class="mu">Se aparta de cada viaje, se convierte a USD con la tasa del día y entra al fondo. Solo aplica a los viajes que guardes a partir de ahora.</div></div>
+<div class="card"><h2>Viajes anteriores</h2><div class="mu">Los viajes guardados antes de crear el fondo no aportan nada. Este botón calcula su aporte con el porcentaje de reserva actual y la tasa de cada viaje (si no tiene, usa la tasa por defecto del Resumen).</div><div style="height:8px"></div><button id="fbk">Incluir viajes anteriores en el fondo</button><div id="fbm" class="mu"></div></div>
 <div class="card"><h2>Movimientos del fondo</h2><div id="fl"></div></div></div>
 <p class="mu" id="st"></p></section>
 </main>
@@ -225,6 +226,19 @@ $("#fcb").onclick=()=>{
   if(u>F.pen+0.005){$("#fcm").textContent="Solo hay "+fm(F.pen)+" USD pendientes por cambiar.";return}
   setDoc(doc(col,"t"+Date.now()+Math.floor(Math.random()*1000)),{date:iso(new Date()),type:"fcam",cat:"",amt:u,cur:"USD",rate:t||0,me:"efectivo",note:"Cambio a USD del fondo",ts:Date.now()}).catch(e=>{$("#fcm").textContent="No se pudo guardar: "+e.code});
   $("#fcu").value="";$("#fcm").textContent="Registrado ✓";
+};
+
+$("#fbk").onclick=()=>{
+  const w=cfg.wear||0,t=dr();
+  if(!(w>0)){$("#fbm").textContent="Primero escribe el porcentaje de reserva.";return}
+  const L=rows.filter(r=>r.type=="viaje"&&r.res===undefined);
+  if(!L.length){$("#fbm").textContent="No hay viajes anteriores pendientes.";return}
+  if(!confirm("Se incluirán "+L.length+" viajes con el "+w+" % de reserva actual. ¿Continuar?"))return;
+  let n=0,sk=0;
+  L.forEach(r=>{const rate=r.rate||t;if(!(rate>0)){sk++;return}
+    const E=r.cur=="CUP"?r.amt:r.amt*rate;
+    setDoc(doc(col,r.id),{res:Math.round(E*w/100/rate*100)/100},{merge:true}).catch(()=>{});n++});
+  $("#fbm").textContent=n+" viajes incluidos"+(sk?" · "+sk+" sin tasa: escribe una tasa por defecto en Resumen y vuelve a pulsar":"")+".";
 };
 
 // ---- Envío automático de la ganancia neta diaria a casa.html ----
